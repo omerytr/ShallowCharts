@@ -11,6 +11,7 @@
 [![Account](https://img.shields.io/badge/account-not%20needed-48da7d?style=flat-square)](#where-your-data-goes)
 [![Data](https://img.shields.io/badge/data-Binance%20USDT--M-a855f7?style=flat-square)](#limits)
 [![Built with](https://img.shields.io/badge/built%20with-TypeScript%20%C2%B7%20Python-1f1f1f?style=flat-square)](#from-source-developers)
+[![build](https://github.com/omerytr/ShallowCharts/actions/workflows/ci.yml/badge.svg)](https://github.com/omerytr/ShallowCharts/actions/workflows/ci.yml)
 
 Footprint candles · stacked imbalances · absorption · delta divergence · big trades · volume & delta profiles ·
 VWAP with bands · order book ladder · liquidity heatmap · bar-by-bar replay · live
