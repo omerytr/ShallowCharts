@@ -3,14 +3,14 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+    <link rel="icon" type="image/svg+xml" href="./favicon.svg?v=2" />
     <title>ShallowCharts</title>
-    <script type="module" crossorigin src="./assets/index-BfFf5d7q.js"></script>
-    <link rel="stylesheet" crossorigin href="./assets/index-B9Ry_7Bs.css">
+    <script type="module" crossorigin src="./assets/index-B9HkbuKv.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-B4jyYet_.css">
   </head>
   <body>
     <header class="toolbar">
-      <div class="brand"><img class="brand-mark" src="./shallow-mark.svg" alt="" /><span class="brand-word">ShallowCharts<sup>&trade;</sup></span></div>
+      <div class="brand"><img class="brand-mark" src="./shallow-mark.svg?v=2" alt="" /><span class="brand-word">Shallow<em>Charts</em><sup>&trade;</sup></span></div>
 
       <div class="group">
         <label class="field">
@@ -54,6 +54,42 @@
           </div>
         </div>
 
+        <!-- Footprint signals -->
+        <div class="split">
+          <button id="sg-toggle" class="btn" title="Stacked imbalances, absorption, delta divergence and unfinished auctions on the chart">Signals</button>
+          <button class="btn caret" data-pop="sg-pop" title="Signal settings">&#9662;</button>
+          <div id="sg-pop" class="popover hidden">
+            <div class="pop-title">Signals</div>
+            <label class="row check" title="Diagonal imbalances (Footprint ratio) on consecutive rows: a bright strip at the candle's right edge. Needs the footprint on.">
+              <input id="sg-stacked" type="checkbox" /> <span>Stacked imbalances</span>
+            </label>
+            <label class="row"><span>Rows in a row</span>
+              <select id="sg-n"><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option></select>
+            </label>
+            <label class="row check" title="Heavy buying (selling) on high volume and the candle closed down (up): passive orders absorbed it">
+              <input id="sg-abs" type="checkbox" /> <span>Absorption (A)</span>
+            </label>
+            <label class="row"><span>Volume at least</span>
+              <select id="sg-m"><option value="1.5">1.5× avg</option><option value="2">2× avg</option><option value="3">3× avg</option></select>
+            </label>
+            <label class="row check" title="New high with negative delta, or new low with positive delta">
+              <input id="sg-div" type="checkbox" /> <span>Delta divergence (D)</span>
+            </label>
+            <label class="row"><span>New high / low of</span>
+              <select id="sg-l"><option value="5">5 candles</option><option value="10">10 candles</option><option value="20">20 candles</option></select>
+            </label>
+            <label class="row check" title="Buyers and sellers both still traded at the high or low (yellow dash). Needs the footprint on.">
+              <input id="sg-uf" type="checkbox" /> <span>Unfinished auctions</span>
+            </label>
+            <label class="row check" title="Untested stacked zones and unfinished auction levels continue to the right until price returns">
+              <input id="sg-ext" type="checkbox" /> <span>Extend untested zones / levels</span>
+            </label>
+            <div class="pop-note">Tags above the candle = bearish, below = bullish. Average = the 20 candles before.
+              Stacked imbalances and unfinished auctions use the footprint's rows, so they need Footprint on.
+              Hover a candle to read its signals in the legend.</div>
+          </div>
+        </div>
+
         <!-- Big trade bubbles -->
         <div class="split">
           <button id="bub-toggle" class="btn" title="Show big trades as bubbles">Big trades</button>
@@ -75,6 +111,13 @@
                 <button class="btn" data-v="strong" title="Only the biggest: 0.005% of each day's orders">Strong</button>
               </div>
             </div>
+            <div class="row" id="bub-manual-row-unit">
+              <span>Size in</span>
+              <div class="seg" id="bub-unit">
+                <button class="btn" data-v="coin" title="Order size in the base asset (BTC for BTCUSDT)">Coin</button>
+                <button class="btn" data-v="usd" title="Order value in USDT (price x size)">USDT</button>
+              </div>
+            </div>
             <div class="row" id="bub-manual-row">
               <span>Size</span>
               <div class="pair">
@@ -84,6 +127,8 @@
               </div>
             </div>
             <label class="row check"><input id="bub-text" type="checkbox" /> <span>Show size as text</span></label>
+            <label class="row check" title="Big buys and sells inside the candle under the mouse, in the legend"><input id="bub-sum" type="checkbox" /> <span>Candle totals in the legend</span></label>
+            <label class="row check" title="A short tone for each new big trade in live mode and replay: high = buy, low = sell"><input id="bub-sound" type="checkbox" /> <span>Sound for new big trades</span></label>
             <div class="pop-note" id="bub-info"></div>
             <div class="pop-note"><span class="dot filled"></span> one fill &nbsp; <span class="dot hollow"></span> several fills &nbsp; green = buyers, red = sellers</div>
           </div>
@@ -111,6 +156,7 @@
               <span>Type</span>
               <div class="seg" id="vw-mode">
                 <button class="btn" data-v="session" title="Resets every day at 00:00 UTC">Session</button>
+                <button class="btn" data-v="sessions" title="Resets at every Asia (00:00 UTC), London (08:00 London) and New York (09:30 New York) open">Asia / LDN / NY</button>
                 <button class="btn" data-v="rolling" title="The last N minutes, hours or days">Rolling</button>
               </div>
             </div>
@@ -156,10 +202,23 @@
             <div class="row">
               <span>Show</span>
               <div class="checks" id="pf-periods">
-                <label title="One profile per UTC day"><input type="checkbox" data-period="day" /> Each day</label>
+                <label title="One profile per UTC day, or per session (see Split)"><input type="checkbox" data-period="day" /> Each period</label>
                 <label title="The candles on screen, at the right edge"><input type="checkbox" data-period="vis" /> Visible</label>
               </div>
             </div>
+            <div class="row" title="Periods: UTC days, or the Asia (00:00 UTC), London (08:00 London) and New York (09:30 New York) sessions. Summer time is followed.">
+              <span>Split</span>
+              <div class="seg" id="pf-split">
+                <button class="btn" data-v="day">Day</button>
+                <button class="btn" data-v="session">Asia / LDN / NY</button>
+              </div>
+            </div>
+            <label class="row check" title="Each period's VAH, VAL and POC continue across the next period">
+              <input id="pf-prior" type="checkbox" /> <span>Previous period's VAH / VAL / POC</span>
+            </label>
+            <label class="row check" title="Low volume nodes: clear valleys in each period's profile">
+              <input id="pf-lvn" type="checkbox" /> <span>Low volume nodes (LVN)</span>
+            </label>
             <div class="row">
               <span>Custom</span>
               <div class="pair">
@@ -292,12 +351,19 @@
         <button class="btn icon draw-fold" id="draw-fold" title="Drawing tools"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M10.8 2.7l2.5 2.5L5.6 12.9 2.5 13.5l.6-3.1z"/><path d="M9.3 4.2l2.5 2.5"/></svg></button>
         <button class="btn icon" data-tool="select" title="Pointer: select, move and reshape drawings (Esc)"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M4 2l8 6-3.5.8L10.5 13 9 13.8 7 9.6 4 12z" fill="currentColor" stroke="none"/></svg></button>
         <button class="btn icon" data-tool="trend" title="Trend line: two clicks, or drag"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M3 13L13 3"/><circle cx="3" cy="13" r="1.3" fill="currentColor"/><circle cx="13" cy="3" r="1.3" fill="currentColor"/></svg></button>
+        <button class="btn icon" data-tool="ray" title="Ray: a trend line that runs on to the right edge (two clicks, or drag; Shift = 45 degree steps)"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12L13 4"/><path d="M10 3.6l3.2.3-.5 3.1"/><circle cx="3" cy="12" r="1.3" fill="currentColor"/></svg></button>
         <button class="btn icon" data-tool="hline" title="Horizontal line: one click"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M1.5 8h13"/></svg></button>
         <button class="btn icon" data-tool="hray" title="Horizontal ray: one click (runs to the right)"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M4 8h10.5"/><circle cx="3.5" cy="8" r="1.6" fill="currentColor"/></svg></button>
+        <button class="btn icon" data-tool="vline" title="Vertical line: one click (marks a time)"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 1.5v13"/></svg></button>
         <button class="btn icon" data-tool="rect" title="Rectangle: two clicks, or drag"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><rect x="2.5" y="4" width="11" height="8" rx="1"/></svg></button>
+        <button class="btn icon" data-tool="fib" title="Fibonacci retracement: from the swing start to its end (two clicks, or drag)"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h12M2 6.3h12M2 9.7h12M2 13h12" stroke-width="1.2"/></svg></button>
+        <button class="btn icon" data-tool="pos" title="Long / short position: click the entry, then the target. Drag the stop handle to set the risk. Shows risk:reward and whether target or stop came first."><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="2.5" width="11" height="5.5" rx=".5" fill="currentColor" fill-opacity=".35" stroke="none"/><path d="M2.5 8h11"/><rect x="2.5" y="8" width="11" height="4.5" rx=".5" stroke-width="1"/></svg></button>
+        <button class="btn icon" data-tool="measure" title="Measure: price change, candles, time, volume and delta of a range (drag)"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 11.5l9-9 2 2-9 9z"/><path d="M5 9l1.3 1.3M7 7l1 1M9 5l1.3 1.3"/></svg></button>
         <button class="btn icon" data-tool="text" title="Text note: click, type, Enter"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M3.5 3.5h9M8 3.5v9.5"/></svg></button>
         <span class="draw-sep"></span>
         <button class="btn icon" id="draw-magnet" title="Magnet: snap to candle open, high, low and close"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M4 3v5a4 4 0 008 0V3M4 5.5h2.5M9.5 5.5H12"/></svg></button>
+        <button class="btn icon" id="draw-stay" title="Keep the tool after placing a drawing (to draw several in a row)"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2h4l-.5 4 2.5 2.5H4L6.5 6z"/><path d="M8 8.5V14"/></svg></button>
+        <button class="btn icon" id="draw-hide" title="Hide all drawings (they stay saved)"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M1.5 8S4 3.5 8 3.5 14.5 8 14.5 8 12 12.5 8 12.5 1.5 8 1.5 8z"/><circle cx="8" cy="8" r="2"/></svg></button>
         <button class="btn icon" id="draw-clear" title="Clear all drawings of this symbol"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.7 9h5.6l.7-9"/></svg></button>
         <button class="btn small hidden" id="draw-undo" title="Bring the cleared drawings back">Undo</button>
       </div>
@@ -306,9 +372,9 @@
       <div id="welcome" class="welcome">
         <div class="welcome-card">
           <div class="welcome-head">
-            <img class="welcome-mark" src="./shallow-mark.svg" alt="ShallowCharts" />
+            <img class="welcome-mark" src="./shallow-mark.svg?v=2" alt="ShallowCharts" />
             <div>
-              <div class="welcome-title">ShallowCharts<sup>&trade;</sup></div>
+              <div class="welcome-title">Shallow<em>Charts</em><sup>&trade;</sup></div>
               <div class="welcome-tag">Order flow charts for Binance futures: footprint, big trades, replay and live.</div>
             </div>
           </div>
@@ -348,7 +414,7 @@
       <span>Times in UTC</span>
       <span class="foot-sep">·</span>
       <a class="foot-link" href="./help" target="_blank" rel="noopener" title="How to use ShallowCharts (opens the README)">Help</a>
-      <span class="foot-brand"><img src="./shallow-mark.svg" alt="" />ShallowCharts <span id="version"></span></span>
+      <span class="foot-brand"><img src="./shallow-mark.svg?v=2" alt="" /><span>Shallow<em>Charts</em></span> <span id="version"></span></span>
     </footer>
 
   </body>

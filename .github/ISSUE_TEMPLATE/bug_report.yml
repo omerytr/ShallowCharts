@@ -1,0 +1,22 @@
+name: Bug report
+description: Something broke or the chart shows the wrong thing
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What you did, what you expected, what actually happened. Symbol, timeframe and date help.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: Shown in the app's bottom right corner.
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: The black window's messages and the end of `data/client_errors.log`, if there are any.
+      render: text

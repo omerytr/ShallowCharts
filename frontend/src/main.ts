@@ -23,6 +23,7 @@ import { Ladder, groupings } from "./ladder";
 import { DEFAULT_MAS, MaLayer, type MaSpec } from "./ma";
 import { Drawings, type Tool } from "./drawings";
 import { Heatmap } from "./heatmap";
+import { SignalLayer, describeSignals } from "./signals";
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const els = {
@@ -60,6 +61,22 @@ const els = {
   pfVa: $<HTMLInputElement>("pf-va"),
   pfRow: $<HTMLSelectElement>("pf-row"),
   pfNaked: $<HTMLInputElement>("pf-naked"),
+  pfSplit: $<HTMLElement>("pf-split"),
+  pfPrior: $<HTMLInputElement>("pf-prior"),
+  pfLvn: $<HTMLInputElement>("pf-lvn"),
+  sgToggle: $<HTMLButtonElement>("sg-toggle"),
+  sgStacked: $<HTMLInputElement>("sg-stacked"),
+  sgN: $<HTMLSelectElement>("sg-n"),
+  sgAbs: $<HTMLInputElement>("sg-abs"),
+  sgM: $<HTMLSelectElement>("sg-m"),
+  sgDiv: $<HTMLInputElement>("sg-div"),
+  sgL: $<HTMLSelectElement>("sg-l"),
+  sgUf: $<HTMLInputElement>("sg-uf"),
+  sgExt: $<HTMLInputElement>("sg-ext"),
+  bubUnit: $<HTMLElement>("bub-unit"),
+  bubUnitRow: $<HTMLElement>("bub-manual-row-unit"),
+  bubSum: $<HTMLInputElement>("bub-sum"),
+  bubSound: $<HTMLInputElement>("bub-sound"),
   fpRow: $<HTMLSelectElement>("fp-row"),
   fpImb: $<HTMLSelectElement>("fp-imb"),
   rpToggle: $<HTMLButtonElement>("rp-toggle"),
@@ -205,6 +222,12 @@ const bubbles = new BubbleLayer(chart);
 bubbles.attachTo(candleSeries as unknown as ISeriesApi<SeriesType, Time>);
 bubbles.attachTo(fpSeries as unknown as ISeriesApi<SeriesType, Time>);
 bubbles.subtle = () => state?.fp === true && chart.timeScale().options().barSpacing >= 45;
+bubbles.onNewBig = (sell) => { if (state?.bsnd) beep(!sell); };
+
+// Footprint signals: on top of whichever price series is visible
+const signals = new SignalLayer(chart, () => candles, (t) => fpCtrl.cellsFor(t)?.fp ? fpCtrl.cellsFor(t) : undefined);
+signals.attachTo(candleSeries as unknown as ISeriesApi<SeriesType, Time>);
+signals.attachTo(fpSeries as unknown as ISeriesApi<SeriesType, Time>);
 
 // VWAP + bands (line series on the price pane, created after the price series so they draw on top)
 const vwapLayer = new VwapLayer(chart);
@@ -363,6 +386,22 @@ function syncControls() {
   }
   updateBubbleInfo();
   els.pfToggle.classList.toggle("active", state.pf);
+  setSeg(els.pfSplit, state.psp);
+  els.pfPrior.checked = state.ppr;
+  els.pfLvn.checked = state.plv;
+  els.sgToggle.classList.toggle("active", state.sg);
+  els.sgStacked.checked = state.sgs;
+  els.sgN.value = String(state.sgn);
+  els.sgAbs.checked = state.sga;
+  els.sgM.value = String(state.sgm);
+  els.sgDiv.checked = state.sgd;
+  els.sgL.value = String(state.sgl);
+  els.sgUf.checked = state.sgu;
+  els.sgExt.checked = state.sge;
+  setSeg(els.bubUnit, state.bu);
+  els.bubUnitRow.classList.toggle("hidden", state.bf !== "manual");
+  els.bubSum.checked = state.bsum;
+  els.bubSound.checked = state.bsnd;
   setSeg(els.pfType, state.pt);
   for (const cb of els.pfPeriods.querySelectorAll<HTMLInputElement>("input[data-period]")) {
     cb.checked = state.pp.includes(cb.dataset.period!);
@@ -425,8 +464,36 @@ function setSeg(seg: HTMLElement, value: string) {
 
 function baseAsset() { return state.symbol.replace(/USDT$/, ""); }
 
+// a short tone for a new big trade: high for buys, low for sells
+let audio: AudioContext | null = null;
+let lastBeep = 0;
+function beep(buy: boolean) {
+  const now = performance.now();
+  if (now - lastBeep < 120) return;
+  lastBeep = now;
+  try {
+    audio ??= new AudioContext();
+    const osc = audio.createOscillator(), gain = audio.createGain();
+    osc.frequency.value = buy ? 880 : 440;
+    gain.gain.setValueAtTime(0.12, audio.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, audio.currentTime + 0.12);
+    osc.connect(gain).connect(audio.destination);
+    osc.start();
+    osc.stop(audio.currentTime + 0.13);
+  } catch { /* no audio here */ }
+}
+
+function applySignalSettings() {
+  signals.update({
+    stacked: state.sgs, stackN: state.sgn, absorption: state.sga, absMult: state.sgm, divergence: state.sgd,
+    lookback: state.sgl, unfinished: state.sgu, extend: state.sge,
+  });
+  signals.ratio = state.imb;
+  signals.setEnabled(state.sg);
+}
+
 function applyBubbleSettings() {
-  bubbles.update({ mode: state.bf, strength: state.bs, min: state.bmin, max: state.bmax, text: state.btxt });
+  bubbles.update({ mode: state.bf, strength: state.bs, min: state.bmin, max: state.bmax, text: state.btxt, unit: state.bu });
   bubbles.setEnabled(state.bub);
   updateBubbleInfo();
 }
@@ -439,9 +506,12 @@ function updateBubbleInfo() {
   const lo = bubbles.minSize();
   els.bubInfo.innerHTML =
     `Showing <b>${shown}</b> orders${replay ? " so far" : " in the loaded range"}. On ${new Date(d.t * 1000).toISOString().slice(0, 10)}` +
-    `${replay ? " so far" : ""}: ${Number.isFinite(lo) ? fmtSize(lo) : "-"} ${a} or more.<br>` +
+    `${replay ? " so far" : ""}: ` +
+    (state.bf === "manual" && state.bu === "usd"
+      ? `$${fmtSize(state.bmin)}${state.bmax !== null ? `–$${fmtSize(state.bmax)}` : " or more"} (price × size).<br>`
+      : `${Number.isFinite(lo) ? fmtSize(lo) : "-"} ${a} or more.<br>`) +
     (d.orders ? `Automatic sizes that day${replay ? " so far" : ""}: low ${fmtSize(d.thresholds.low)}, medium ${fmtSize(d.thresholds.medium)}, strong ${fmtSize(d.thresholds.strong)} ${a}.` : "") +
-    (state.bf === "manual" && state.bmin < d.floor
+    (state.bf === "manual" && (state.bu === "usd" || state.bmin < d.floor)
       ? `<br>Orders under ${fmtSize(d.floor)} ${a} are not stored (only each day's biggest 0.1% are kept).` : "");
 }
 
@@ -486,7 +556,7 @@ async function loadOverlays() {
 function applyProfileSettings() {
   profiles.update({
     type: state.pt, periods: state.pp as Period[], row: state.prow === "auto" ? "auto" : Number(state.prow),
-    naked: state.pnp, custom: state.pc, va: state.pva,
+    naked: state.pnp, custom: state.pc, va: state.pva, split: state.psp, prior: state.ppr, lvn: state.plv,
   });
   profiles.setEnabled(state.pf);
 }
@@ -875,6 +945,7 @@ const drawings = new Drawings(chart, wrapEl, {
     const len = lo + 1 < n ? Math.min(candlesTf, c.t[lo + 1] - c.t[lo]) : candlesTf;
     return [c.t[lo], c.o[lo], c.h[lo], c.l[lo], c.c[lo], len];
   },
+  candles: () => candles,
   paneHeight: () => chart.panes()[0]?.getHeight() ?? 0,
   symbol: () => state.symbol,
 });
@@ -883,6 +954,9 @@ let undoTimer: number | undefined;
 function syncDrawBar() {
   for (const b of document.querySelectorAll<HTMLButtonElement>("#draw-bar [data-tool]")) b.classList.toggle("active", b.dataset.tool === drawings.tool);
   $("draw-magnet").classList.toggle("active", drawings.magnet);
+  $("draw-stay").classList.toggle("active", drawings.stay);
+  $("draw-hide").classList.toggle("active", drawings.hidden);
+  $("draw-hide").title = drawings.hidden ? "Drawings are hidden: click to show them" : "Hide all drawings (they stay saved)";
   $("draw-undo").classList.toggle("hidden", !drawings.canUndo());
 }
 drawings.onChange = syncDrawBar;
@@ -1580,7 +1654,9 @@ function updateLegend(param: MouseEventParams | null) {
     vwapText(c.t[i]) +
     maText(c.t[i]) +
     footprintCellText(param, c.t[i]) +
-    bubbleText(param);
+    bubbleText(param) +
+    bubbleTotalsText(c.t[i]) +
+    signalText(i);
   panes.updateLegends(i);
 }
 
@@ -1636,6 +1712,22 @@ function vwapText(time: number): string {
   return `<span class="vw">${vwapLayer.label()} <b class="vw">${v.vwap.toFixed(p)}</b> σ ${v.sd.toFixed(p)}</span>`;
 }
 
+function bubbleTotalsText(time: number): string {
+  if (!state.bub || !state.bsum) return "";
+  const [bq, bn, sq, sn] = bubbles.totals(time, time + candlesTf);
+  if (!bn && !sn) return "";
+  const a = baseAsset();
+  return `<span class="bub-buy">Big buys <b class="bub-buy">${fmtSize(bq)} ${a}</b> (${bn})</span>` +
+    `<span class="bub-sell">Big sells <b class="bub-sell">${fmtSize(sq)} ${a}</b> (${sn})</span>`;
+}
+
+function signalText(i: number): string {
+  if (!state.sg) return "";
+  const s = signals.at(i);
+  const lines = s ? describeSignals(s) : [];
+  return lines.length ? `<span class="sig">${lines.join(" · ")}</span>` : "";
+}
+
 function bubbleText(param: MouseEventParams | null): string {
   if (!state.bub || !param?.point || !bubbles.data) return "";
   const i = bubbles.hitTest(param.point.x, param.point.y);
@@ -1647,7 +1739,7 @@ function bubbleText(param: MouseEventParams | null): string {
   const fills = d.n[i] <= 1 ? "one fill"
     : `${d.n[i]} fills, ${d.pmin[i].toFixed(p)}–${d.pmax[i].toFixed(p)}`;
   return `<span class="bub-${side}">Big ${side} <b class="bub-${side}">${fmtSize(d.q[i])} ${baseAsset()}</b>` +
-    ` @ ${d.p[i].toFixed(p)} · ${fills} · ${when}</span>`;
+    ` ($${fmtSize(d.q[i] * d.p[i])}) @ ${d.p[i].toFixed(p)} · ${fills} · ${when}</span>`;
 }
 
 function footprintCellText(param: MouseEventParams | null, time: number): string {
@@ -1704,6 +1796,22 @@ async function init() {
     prow: fromUrl.prow ?? "auto",
     pnp: fromUrl.pnp ?? false,
     pc: fromUrl.pc ?? [],
+    // added features: all off until switched on
+    psp: fromUrl.psp ?? "day",
+    ppr: fromUrl.ppr ?? false,
+    plv: fromUrl.plv ?? false,
+    sg: fromUrl.sg ?? false,
+    sgs: fromUrl.sgs ?? false,
+    sga: fromUrl.sga ?? false,
+    sgd: fromUrl.sgd ?? false,
+    sgu: fromUrl.sgu ?? false,
+    sge: fromUrl.sge ?? false,
+    sgn: fromUrl.sgn ?? 3,
+    sgm: fromUrl.sgm ?? 2,
+    sgl: fromUrl.sgl ?? 10,
+    bu: fromUrl.bu ?? "coin",
+    bsum: fromUrl.bsum ?? false,
+    bsnd: fromUrl.bsnd ?? false,
     rs: fromUrl.rs ?? 50,
     live: fromUrl.live ?? false,
     ld: fromUrl.ld ?? 1,
@@ -1725,6 +1833,7 @@ async function init() {
   applyProfileSettings();
   buildProfileRowOptions();
   applyBubbleSettings();
+  applySignalSettings();
   applyVwapSettings();
   fpCtrl.rowSetting = state.row === "auto" ? "auto" : Number(state.row);
   fpCtrl.imbalanceRatio = state.imb;
@@ -1775,6 +1884,8 @@ async function init() {
   els.fpImb.onchange = () => {
     state.imb = Number(els.fpImb.value);
     fpCtrl.setImbalance(state.imb);
+    signals.ratio = state.imb;
+    signals.redraw();
     saveUrl();
   };
   // ---- popovers: the small caret next to a toggle opens its settings
@@ -1814,12 +1925,33 @@ async function init() {
     bubChanged();
   };
   els.bubText.onchange = () => { state.btxt = els.bubText.checked; bubChanged(); };
+  for (const b of els.bubUnit.querySelectorAll<HTMLButtonElement>("button")) {
+    b.onclick = () => { state.bu = b.dataset.v as "coin" | "usd"; bubChanged(); };
+  }
+  els.bubSum.onchange = () => { state.bsum = els.bubSum.checked; bubChanged(); updateLegend(lastCrosshair); };
+  els.bubSound.onchange = () => {
+    state.bsnd = els.bubSound.checked;
+    if (state.bsnd) audio ??= new AudioContext(); // (browsers allow sound only after a click)
+    bubChanged();
+  };
+
+  // ---- signals
+  const sgChanged = () => { applySignalSettings(); syncControls(); saveUrl(); updateLegend(lastCrosshair); };
+  els.sgToggle.onclick = () => { state.sg = !state.sg; sgChanged(); };
+  els.sgStacked.onchange = () => { state.sgs = els.sgStacked.checked; sgChanged(); };
+  els.sgN.onchange = () => { state.sgn = Number(els.sgN.value); sgChanged(); };
+  els.sgAbs.onchange = () => { state.sga = els.sgAbs.checked; sgChanged(); };
+  els.sgM.onchange = () => { state.sgm = Number(els.sgM.value); sgChanged(); };
+  els.sgDiv.onchange = () => { state.sgd = els.sgDiv.checked; sgChanged(); };
+  els.sgL.onchange = () => { state.sgl = Number(els.sgL.value); sgChanged(); };
+  els.sgUf.onchange = () => { state.sgu = els.sgUf.checked; sgChanged(); };
+  els.sgExt.onchange = () => { state.sge = els.sgExt.checked; sgChanged(); };
 
   // ---- VWAP
   const vwChanged = () => { applyVwapSettings(); syncControls(); saveUrl(); loadOverlays(); };
   els.vwToggle.onclick = () => { state.vw = !state.vw; vwChanged(); };
   for (const b of els.vwMode.querySelectorAll<HTMLButtonElement>("button")) {
-    b.onclick = () => { state.vwm = b.dataset.v as "session" | "rolling"; vwChanged(); };
+    b.onclick = () => { state.vwm = b.dataset.v as "session" | "sessions" | "rolling"; vwChanged(); };
   }
   els.vwN.onchange = () => {
     const v = Math.round(Number(els.vwN.value));
@@ -1861,6 +1993,11 @@ async function init() {
   };
   els.pfRow.onchange = () => { state.prow = els.pfRow.value; pfChanged(); updateProfileRowLabel(); };
   els.pfNaked.onchange = () => { state.pnp = els.pfNaked.checked; pfChanged(); };
+  for (const b of els.pfSplit.querySelectorAll<HTMLButtonElement>("button")) {
+    b.onclick = () => { state.psp = b.dataset.v as "day" | "session"; pfChanged(); };
+  }
+  els.pfPrior.onchange = () => { state.ppr = els.pfPrior.checked; pfChanged(); };
+  els.pfLvn.onchange = () => { state.plv = els.pfLvn.checked; pfChanged(); };
 
   // ---- live
   els.lvToggle.onclick = () => { els.lvToggle.blur(); if (isLive(replay)) exitReplay(); else startLive(); };
@@ -1926,6 +2063,14 @@ async function init() {
     syncDrawBar();
   };
   try { drawings.magnet = localStorage.getItem("orderflow.magnet") !== "0"; } catch { /* default on */ }
+  $("draw-stay").onclick = (e) => {
+    (e.currentTarget as HTMLElement).blur();
+    drawings.stay = !drawings.stay;
+    try { localStorage.setItem("orderflow.drawStay", drawings.stay ? "1" : "0"); } catch { /* not saved */ }
+    syncDrawBar();
+  };
+  try { drawings.stay = localStorage.getItem("orderflow.drawStay") === "1"; } catch { /* default off */ }
+  $("draw-hide").onclick = (e) => { (e.currentTarget as HTMLElement).blur(); drawings.setHidden(!drawings.hidden); };
   $("draw-clear").onclick = () => {
     drawings.clearAll();
     clearTimeout(undoTimer);

@@ -1,4 +1,4 @@
-@import url("https://fonts.googleapis.com/css2?family=DM+Sans:ital,wght@0,400;0,500;0,700;1,700;1,800&family=DM+Mono:wght@400;500&display=swap");
+@import url("https://fonts.googleapis.com/css2?family=DM+Sans:ital,wght@0,400;0,500;0,700;0,800;1,700;1,800&family=DM+Mono:wght@400;500&display=swap");
 
 :root {
   --bg: #070707;
@@ -52,12 +52,12 @@ body {
   display: flex; align-items: center; gap: 7px;
   padding-right: 10px; border-right: 1px solid var(--border);
 }
-.brand-mark { width: 15px; height: 13px; display: block; }
-.brand-word {
-  font: italic 800 15px/1 var(--font);
-  text-transform: uppercase;
-  letter-spacing: -.005em;
-  background: linear-gradient(180deg, #ffffff 0%, #d8d8db 55%, #9a9a9f 100%);
+.brand-mark { width: 20px; height: 19px; display: block; filter: drop-shadow(0 0 6px #48da7d33); }
+.brand-word { font: 800 16px/1 var(--font); letter-spacing: -.025em; color: #f4f4f5; }
+/* "Charts": the buy-to-sell gradient of the mark */
+.brand-word em, .welcome-title em, .foot-brand em {
+  font-style: normal;
+  background: linear-gradient(90deg, #48da7d 0%, #8b5cf6 85%);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
@@ -123,6 +123,7 @@ select:focus, input:focus { border-color: var(--accent); box-shadow: 0 0 0 2px #
 .legend .bub-buy { color: var(--up); }
 .legend .bub-sell { color: var(--down); }
 .legend .vw { color: #c9a4ff; }
+.legend .sig { color: #e8d36a; }
 .legend .ma { margin-left: 8px; }
 .pane-legend { top: 0; background: rgba(6, 6, 8, .92); border: 1px solid var(--border); padding: 1px 5px; left: 6px; border-radius: 2px; }
 .pane-legend .pane-name { color: var(--text); font: 700 10px var(--font); text-transform: uppercase; letter-spacing: .06em; }
@@ -151,8 +152,8 @@ select:focus, input:focus { border-color: var(--accent); box-shadow: 0 0 0 2px #
 .foot-link { color: var(--muted); text-decoration: none; }
 .foot-link:hover { color: var(--accent); }
 .foot-link.yt-link { color: #c9a24a; }
-.foot-brand { display: inline-flex; align-items: center; gap: 5px; color: var(--text); font: italic 800 10px var(--font); letter-spacing: .03em; }
-.foot-brand img { width: 11px; height: 10px; }
+.foot-brand { display: inline-flex; align-items: center; gap: 5px; color: var(--text); font: 800 10.5px var(--font); letter-spacing: -.01em; text-transform: none; }
+.foot-brand img { width: 13px; height: 12px; }
 .foot-brand #version { color: var(--muted); font: 500 9px var(--mono); letter-spacing: 0; }
 
 .hidden { display: none !important; }
@@ -298,12 +299,16 @@ input[type="checkbox"] { accent-color: var(--accent); }
 /* ---------- welcome ---------- */
 .welcome { position: absolute; inset: 0; display: grid; place-items: center; z-index: 3; pointer-events: none; }
 .welcome.hidden { display: none; }
-.welcome-card { max-width: 540px; padding: 20px 22px; background: #0d0d0df2; border: 1px solid var(--border-2);
-  border-radius: 4px; color: #9d9da1; font-size: 12px; line-height: 1.6; pointer-events: auto; box-shadow: 0 30px 80px #000000cc; }
+.welcome-card { position: relative; overflow: hidden; max-width: 540px; padding: 22px 24px 20px;
+  background: radial-gradient(120% 90% at 0% 0%, #48da7d14 0%, transparent 55%), radial-gradient(90% 80% at 100% 100%, #8b5cf614 0%, transparent 60%), #0d0d0df5;
+  border: 1px solid var(--border-2); border-radius: 8px; color: #9d9da1; font-size: 12px; line-height: 1.6; pointer-events: auto;
+  box-shadow: 0 30px 80px #000000cc, inset 0 1px 0 #ffffff0a; }
+.welcome-card::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 2px; background: linear-gradient(90deg, #48da7d, #8b5cf6 70%, #ff8f11); }
 .welcome-card b { color: var(--text); }
 .welcome-head { display: flex; align-items: center; gap: 14px; margin-bottom: 10px; }
-.welcome-mark { width: 44px; height: 38px; flex: none; }
-.welcome-head .welcome-title { font: italic 800 24px/1 var(--font); text-transform: uppercase; letter-spacing: -.01em; margin-bottom: 4px; color: #fff; }
+.welcome-mark { width: 52px; height: 49px; flex: none; padding: 8px; box-sizing: content-box; border-radius: 12px;
+  background: #0a0a0b; border: 1px solid #ffffff12; box-shadow: 0 0 24px #48da7d22, inset 0 1px 0 #ffffff0d; }
+.welcome-head .welcome-title { font: 800 27px/1 var(--font); letter-spacing: -.03em; margin-bottom: 5px; color: #fff; }
 .welcome-head .welcome-title sup { font: 700 9px var(--font); color: #8a8a8f; vertical-align: super; }
 .welcome-tag { color: #b8b8bc; margin-bottom: 6px; font-size: 11.5px; }
 .welcome-card .yt-link { color: var(--cta); text-decoration: none; font-weight: 700; font-size: 10px; text-transform: uppercase; letter-spacing: .07em; }
@@ -318,6 +323,11 @@ input[type="checkbox"] { accent-color: var(--accent); }
 .draw-style input[type="color"] { width: 28px; height: 24px; padding: 1px 2px; background: transparent; border: 1px solid var(--border-2); border-radius: 3px; cursor: pointer; }
 .draw-style .ds-label { color: var(--muted); font-size: 10px; margin-left: 2px; text-transform: uppercase; letter-spacing: .06em; }
 .draw-style .ds-bold { width: 26px; height: 24px; padding: 0; font-weight: 800; }
+.draw-style .ds-btn { width: 26px; height: 24px; padding: 0; display: grid; place-items: center; color: var(--muted); }
+.draw-style .ds-btn:hover { color: var(--text); }
+.draw-style .ds-btn.active { color: #04120a; background: var(--accent); border-color: var(--accent); }
+.draw-style .ds-btn[data-act="del"]:hover { color: #f0506e; }
+.draw-style .ds-sep { width: 1px; height: 18px; background: var(--border-2); margin: 0 2px; }
 
 /* ---------- misc ---------- */
 .pane-wrap { position: relative; }

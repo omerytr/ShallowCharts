@@ -130,8 +130,8 @@ def get_vwap(symbol: str, start: date, end: date, tf: str, mode: str = "session"
     _validate(symbol, start, end)
     if tf not in TIMEFRAMES:
         raise HTTPException(400, f"Unknown timeframe {tf}")
-    if mode not in ("session", "rolling"):
-        raise HTTPException(400, "mode must be 'session' or 'rolling'")
+    if mode not in ("session", "sessions", "rolling"):
+        raise HTTPException(400, "mode must be 'session', 'sessions' or 'rolling'")
     if not 60 <= window <= MAX_DAYS * 86400:
         raise HTTPException(400, "window must be between 1 minute and 31 days")
     try:

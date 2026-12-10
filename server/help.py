@@ -133,13 +133,14 @@ def page() -> str:
     body = markdown(readme)
     return f"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<link rel="icon" type="image/svg+xml" href="./shallow-mark.svg"><title>ShallowCharts help</title>
+<link rel="icon" type="image/svg+xml" href="./shallow-mark.svg?v=2"><title>ShallowCharts help</title>
 <style>
 :root {{ color-scheme: dark; }}
 body {{ margin: 0; background: #080808; color: #a5a5a8; font: 15px/1.65 "DM Sans", "Segoe UI", system-ui, sans-serif; }}
 header {{ display: flex; align-items: center; gap: 10px; padding: 12px 24px; background: #0d0d0d; border-bottom: 1px solid #1f1f1f; }}
-header img {{ width: 17px; height: 15px; }}
-header b {{ font: italic 800 17px "DM Sans", "Segoe UI", system-ui, sans-serif; text-transform: uppercase; letter-spacing: -.01em; color: #fff; }}
+header img {{ width: 20px; height: 19px; }}
+header b {{ font: 800 17px "DM Sans", "Segoe UI", system-ui, sans-serif; letter-spacing: -.025em; color: #fff; }}
+header b em {{ font-style: normal; background: linear-gradient(90deg, #48da7d, #8b5cf6 85%); -webkit-background-clip: text; background-clip: text; color: transparent; }}
 header span {{ font-size: 10px; text-transform: uppercase; letter-spacing: .08em; color: #707070; }}
 header .sp {{ flex: 1; }} header a {{ color: #ff8f11; text-decoration: none; font-weight: 700; font-size: 10px; text-transform: uppercase; letter-spacing: .07em; }}
 main {{ max-width: 920px; margin: 0 auto; padding: 8px 24px 60px; }}
@@ -153,6 +154,6 @@ pre code {{ border: none; padding: 0; }}
 table {{ border-collapse: collapse; margin: 12px 0; }} th, td {{ border: 1px solid #1f1f1f; padding: 6px 10px; text-align: left; vertical-align: top; }}
 th {{ background: #141414; color: #f4f4f5; }} li {{ margin: 3px 0; }}
 </style></head><body>
-<header><img src="./shallow-mark.svg" alt=""><b>ShallowCharts</b><span>{html.escape(VERSION)} · help</span><span class="sp"></span>
+<header><img src="./shallow-mark.svg?v=2" alt=""><b>Shallow<em>Charts</em></b><span>{html.escape(VERSION)} · help</span><span class="sp"></span>
 </header>
 <main>{body}</main></body></html>"""

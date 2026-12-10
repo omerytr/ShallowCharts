@@ -20,9 +20,10 @@ export type Strength = "low" | "medium" | "strong";
 export interface BubbleSettings {
   mode: "auto" | "manual";
   strength: Strength;
-  min: number;          // manual minimum size (base asset)
+  min: number;          // manual minimum size (in `unit`)
   max: number | null;   // manual maximum size, null = no maximum
   text: boolean;        // print the size next to / inside the bubble
+  unit: "coin" | "usd"; // manual sizes in the base asset or in USDT (price x quantity)
 }
 
 const BUY = [72, 218, 125] as const;
@@ -37,7 +38,9 @@ interface Hit { x: number; y: number; r: number; i: number }
 
 export class BubbleLayer {
   enabled = false;
-  settings: BubbleSettings = { mode: "auto", strength: "medium", min: 10, max: null, text: false };
+  settings: BubbleSettings = { mode: "auto", strength: "medium", min: 10, max: null, text: false, unit: "coin" };
+  /** Live: called for every new order that passes the filter (e.g. a sound). */
+  onNewBig: ((sell: boolean) => void) | null = null;
   data: BigTrades | null = null;
   private times: number[] = [];
   private tf = 60;
@@ -90,13 +93,20 @@ export class BubbleLayer {
     const e = this.live, d = this.data;
     if (!e || !d) return;
     const b = e.big;
+    const first = this.taken;
     for (; this.taken < b.t.length; this.taken++) {
       const i = this.taken;
       d.t.push(b.t[i]); d.sell.push(b.sell[i]); d.q.push(b.q[i]); d.n.push(b.n[i]); d.p.push(b.p[i]);
       d.pmin.push(b.pmin[i]); d.pmax.push(b.pmax[i]);
     }
     d.days = [...this.histDays, ...b.days];
+    const before = new Set(this.shown);
     this.applyFilter();
+    if (this.onNewBig && this.enabled && first > 0) {
+      // orders that just arrived (only the last few seconds: not a whole backfill at once)
+      const recent = (e.now - 10) * 1000;
+      for (const i of this.shown) if (i >= d.t.length - (b.t.length - first) && !before.has(i) && d.t[i] >= recent) this.onNewBig(!!d.sell[i]);
+    }
   }
 
   setEnabled(on: boolean) { this.enabled = on; this.redraw(); }
@@ -108,7 +118,31 @@ export class BubbleLayer {
 
   /** Smallest size shown on a day (big orders are only complete down to the day's floor). */
   private dayMin(d: BigDay): number {
+    if (this.settings.mode === "manual" && this.settings.unit === "usd") return d.floor; // compared in USDT below
     return Math.max(d.floor, this.settings.mode === "auto" ? d.thresholds[this.settings.strength] : this.settings.min);
+  }
+
+  /** Does order i pass the filter, with `min` = its day's smallest size (base asset)? */
+  private passes(d: BigTrades, i: number, min: number): boolean {
+    const s = this.settings;
+    if (d.q[i] < min - 1e-9) return false;
+    if (s.mode !== "manual") return true;
+    const v = s.unit === "usd" ? d.q[i] * d.p[i] : d.q[i];
+    return v >= s.min - 1e-9 && (s.max === null || v <= s.max);
+  }
+
+  /** Big buys and sells inside [t0, t1) seconds that pass the filter: [buy size, buy count, sell size, sell count]. */
+  totals(t0: number, t1: number): [number, number, number, number] {
+    const d = this.data;
+    const out: [number, number, number, number] = [0, 0, 0, 0];
+    if (!d) return out;
+    let lo = 0, hi = this.shown.length;
+    while (lo < hi) { const m = (lo + hi) >> 1; if (d.t[this.shown[m]] < t0 * 1000) lo = m + 1; else hi = m; }
+    for (let k = lo; k < this.shown.length && d.t[this.shown[k]] < t1 * 1000; k++) {
+      const i = this.shown[k];
+      if (d.sell[i]) { out[2] += d.q[i]; out[3]++; } else { out[0] += d.q[i]; out[1]++; }
+    }
+    return out;
   }
 
   /** Smallest size currently shown on the latest day. */
@@ -129,11 +163,10 @@ export class BubbleLayer {
       const mins = d.days.map((x) => this.dayMin(x));
       let day = 0;
       const dayIndex = (days: BigDay[], ms: number) => { let lo = 0, hi = days.length - 1; while (lo < hi) { const m = (lo + hi + 1) >> 1; if (days[m].t * 1000 <= ms) lo = m; else hi = m - 1; } return lo; };
-      const hi = this.settings.mode === "manual" && this.settings.max !== null ? this.settings.max : Infinity;
       let qMax = 0;
       for (let i = 0; i < d.t.length; i++) {
         day = dayIndex(d.days, d.t[i]);
-        if (d.q[i] >= mins[day] - 1e-9 && d.q[i] <= hi) { this.shown.push(i); if (d.q[i] > qMax) qMax = d.q[i]; }
+        if (this.passes(d, i, mins[day])) { this.shown.push(i); if (d.q[i] > qMax) qMax = d.q[i]; }
       }
       // orders can be listed after later ones (when a day's top grows): drawing needs them in time order
       this.shown.sort((x, y) => d.t[x] - d.t[y]);

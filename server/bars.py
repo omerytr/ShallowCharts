@@ -7,7 +7,7 @@ from threading import Lock
 
 import polars as pl
 
-from . import store
+from . import sessions, store
 from .archive import day_range
 
 _cache: OrderedDict[tuple, dict] = OrderedDict()
@@ -180,7 +180,8 @@ def big_trades(symbol: str, start: date, end: date) -> dict:
 def vwap(symbol: str, start: date, end: date, tf_seconds: int, mode: str = "session", window_s: int = 3600) -> dict:
     """VWAP and volume-weighted standard deviation at the close of every candle.
 
-    mode "session": resets at 00:00 UTC.  mode "rolling": the last `window_s` seconds (needs that much loaded
+    mode "session": resets at 00:00 UTC.  mode "sessions": resets at the Asia, London and New York opens.
+    mode "rolling": the last `window_s` seconds (needs that much loaded
     history to be complete; `full_from` = first candle time where the window is fully covered).
     """
     days = _days(start, end)
@@ -198,6 +199,10 @@ def vwap(symbol: str, start: date, end: date, tf_seconds: int, mode: str = "sess
         q = candle_t.with_columns(end=pl.col("t") + tf_seconds - 1)
         if mode == "session":
             q = q.with_columns(begin=(pl.col("end") // DAY_S) * DAY_S - 1)
+        elif mode == "sessions":  # resets at every Asia / London / New York open
+            ends = q["end"]
+            day_ids = list(range(int(ends.min()) // DAY_S, int(ends.max()) // DAY_S + 1))
+            q = q.with_columns(begin=sessions.session_start(pl.col("end"), day_ids) - 1)
         else:
             q = q.with_columns(begin=pl.col("end") - window_s)
 

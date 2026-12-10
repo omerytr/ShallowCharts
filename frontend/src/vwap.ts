@@ -1,6 +1,7 @@
 /**
  * VWAP with standard deviation bands, on the price chart.
- * Session = resets at 00:00 UTC; rolling = the last N minutes / hours / days.
+ * Session = resets at 00:00 UTC; sessions = resets at the Asia / London / New York opens;
+ * rolling = the last N minutes / hours / days.
  * Values come from the server (exact, from every traded price), one point per candle close.
  */
 import {
@@ -8,9 +9,10 @@ import {
   type IChartApi, type ISeriesApi, type LineData, type Time, type UTCTimestamp, type WhitespaceData,
 } from "lightweight-charts";
 import type { VwapData } from "./api";
+import { sessionKey } from "./sessions";
 
 export interface VwapSettings {
-  mode: "session" | "rolling";
+  mode: "session" | "sessions" | "rolling";
   n: number;               // rolling window length
   unit: "m" | "h" | "d";   // rolling window unit
   bands: number[];         // which standard deviation bands are on (1, 2, 3)
@@ -54,7 +56,7 @@ export class VwapLayer {
 
   label() {
     const s = this.settings;
-    return s.mode === "session" ? "VWAP" : `VWAP ${s.n}${s.unit}`;
+    return s.mode === "session" ? "VWAP" : s.mode === "sessions" ? "VWAP sess" : `VWAP ${s.n}${s.unit}`;
   }
 
   setEnabled(on: boolean) { this.enabled = on; this.applyVisibility(); }
@@ -101,7 +103,8 @@ export class VwapLayer {
   }
 
   private points(d: VwapData, i0: number, f: (i: number) => number | null) {
-    const session = this.settings.mode === "session";
+    const mode = this.settings.mode;
+    const period = (t: number) => (mode === "session" ? Math.floor(t / 86400) : sessionKey(t));
     const out: (LineData<Time> | WhitespaceData<Time>)[] = [];
     for (let i = i0; i < d.t.length; i++) {
       const time = d.t[i] as UTCTimestamp;
@@ -109,7 +112,7 @@ export class VwapLayer {
       if (v === null) { out.push({ time }); continue; }
       // last point of a session: a segment takes the colour of its starting point, so making this
       // point transparent hides the jump to the next day's VWAP
-      const lastOfDay = session && i + 1 < d.t.length && Math.floor(d.t[i] / 86400) !== Math.floor(d.t[i + 1] / 86400);
+      const lastOfDay = mode !== "rolling" && i + 1 < d.t.length && period(d.t[i]) !== period(d.t[i + 1]);
       out.push(lastOfDay ? { time, value: v, color: "rgba(0,0,0,0)" } : { time, value: v });
     }
     return out;

@@ -1,14 +1,20 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 34" role="img" aria-label="ShallowCharts">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 36 34" role="img" aria-label="ShallowCharts">
+  <title>ShallowCharts</title>
   <defs>
-    <linearGradient id="scGrad" gradientUnits="userSpaceOnUse" x1="2" y1="4" x2="34" y2="30">
-      <stop offset="0" stop-color="#48da7d"/>
-      <stop offset="0.5" stop-color="#8b5cf6"/>
-      <stop offset="1" stop-color="#512feb"/>
-    </linearGradient>
+    <linearGradient id="buy" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#2fbf68"/><stop offset="1" stop-color="#5ff09a"/></linearGradient>
+    <linearGradient id="sell" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#b57bff"/><stop offset="1" stop-color="#7c3aed"/></linearGradient>
   </defs>
-  <g fill="url(#scGrad)">
-    <path d="M8.6 0h7.3L9 34H1.7z"/>
-    <path d="M19.1 0h7.3L19.5 34h-7.3z" opacity="0.86"/>
-    <path d="M29.6 0h7.3L30 34h-7.3z" opacity="0.7"/>
+  <g>
+    <rect x="2.50" y="3.30" width="7.51" height="4.40" rx="2.20" fill="url(#buy)"/>
+    <rect x="11.31" y="3.30" width="3.19" height="4.40" rx="2.20" fill="url(#sell)"/>
+    <rect x="2.50" y="9.30" width="10.95" height="4.40" rx="2.20" fill="url(#buy)"/>
+    <rect x="14.75" y="9.30" width="7.75" height="4.40" rx="2.20" fill="url(#sell)"/>
+    <rect x="2.50" y="15.30" width="12.85" height="4.40" rx="2.20" fill="url(#buy)"/>
+    <rect x="16.65" y="15.30" width="12.85" height="4.40" rx="2.20" fill="url(#sell)"/>
+    <rect x="2.50" y="21.30" width="6.55" height="4.40" rx="2.20" fill="url(#buy)"/>
+    <rect x="10.35" y="21.30" width="10.15" height="4.40" rx="2.20" fill="url(#sell)"/>
+    <rect x="2.50" y="27.30" width="4.40" height="4.40" rx="2.20" fill="url(#buy)"/>
+    <rect x="8.20" y="27.30" width="4.30" height="4.40" rx="2.20" fill="url(#sell)"/>
+    <circle cx="31.70" cy="17.50" r="1.30" fill="#ff8f11"/>
   </g>
 </svg>

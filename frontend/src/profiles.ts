@@ -1,8 +1,9 @@
 /**
  * Volume / delta profiles on the price chart.
  *
- * Periods:  one per UTC day, the visible range (right edge, follows scrolling/zooming) and custom ranges
- *           drawn with the mouse.
+ * Periods:  one per UTC day (or per Asia / London / New York session), the visible range (right edge, follows
+ *           scrolling/zooming) and custom ranges drawn with the mouse.
+ * Extras:   the previous period's VAH / VAL / POC carried across the next period, and low volume nodes (LVN).
  * Types:    volume, bid/ask volume, delta, and delta + volume (volume right and delta left of one spine).
  *
  * Two kinds of rows, on purpose:
@@ -22,6 +23,7 @@ import type { BitmapCoordinatesRenderingScope, CanvasRenderingTarget2D } from "f
 import { getProfiles, type AfterRange, type ProfileData } from "./api";
 import { historyEnd, mergeProfiles, type Engine } from "./engine";
 import { ui } from "./ui";
+import { SESSION_SHORT, opens, sessionName } from "./sessions";
 
 export type ProfileType = "vol" | "ba" | "delta" | "dv";
 export type Period = "day" | "vis";
@@ -33,11 +35,14 @@ export interface ProfileSettings {
   row: "auto" | number;
   naked: boolean;              // extend untested POCs to the right
   custom: [number, number][];  // custom ranges, UTC seconds [from, to)
+  split: "day" | "session";    // period profiles: per UTC day or per session
+  prior: boolean;              // carry each period's VAH / VAL / POC across the next period
+  lvn: boolean;                // low volume nodes
 }
 
 export interface ProfileContext { symbol: string; start: string; end: string; tfSeconds: number; tick: number; precision: number }
 
-interface Wanted { kind: "day" | "vis" | "custom"; from: number; to: number }
+interface Wanted { kind: "day" | "vis" | "custom"; from: number; to: number; label?: string }
 interface Levels { va: number; poc: number; vah: number; val: number; reach: number; pocRow: number; windowCenter: number; group: number }   // prices; reach = half the POC window
 interface Bins { rowPrice: number; center: number | null; low: number; b: Float64Array; s: Float64Array; maxTot: number; maxDelta: number }
 interface Clip { p0: number; p1: number }
@@ -62,6 +67,7 @@ const C = {
   sellIn: "#a855f7", sellOut: "#4a2373",
   pocLine: "rgba(255,210,63,0.5)", vaLine: "rgba(168,85,247,0.45)",
   nakedLine: "rgba(255,210,63,0.8)", testedLine: "rgba(255,210,63,0.28)",
+  priorPoc: "rgba(255,210,63,0.85)", priorVa: "rgba(196,160,255,0.85)", lvn: "rgba(127,216,255,0.8)",
 };
 
 const LADDER: number[] = [];
@@ -69,7 +75,9 @@ for (let e = 0; e < 8; e++) for (const m of [1, 2, 5]) LADDER.push(m * 10 ** e);
 
 export class ProfileLayer {
   enabled = false;
-  settings: ProfileSettings = { type: "vol", periods: ["day", "vis"], va: 70, row: "auto", naked: false, custom: [] };
+  settings: ProfileSettings = {
+    type: "vol", periods: ["day", "vis"], va: 70, row: "auto", naked: false, custom: [], split: "day", prior: false, lvn: false,
+  };
   /** Price height of the bars on screen (Auto) or the fixed row size. */
   row = 0;
   onRowChange: (row: number) => void = () => {};
@@ -212,13 +220,28 @@ export class ProfileLayer {
     return i1 >= i0 ? { kind: "vis", from: this.times[i0], to: this.times[i1] + this.ctx!.tfSeconds } : null;
   }
 
-  private periodsWanted(): Wanted[] {
+  /** Profiles are drawn per period, or only their levels are needed (previous period's levels, LVNs). */
+  private get periodBars() { return this.settings.periods.includes("day"); }
+  private get periodLevels() { return this.periodBars || this.settings.prior || this.settings.lvn; }
+
+  /** One window per UTC day, or per Asia / London / New York session. */
+  private splitWanted(): Wanted[] {
     const ctx = this.ctx!;
     const out: Wanted[] = [];
-    if (this.settings.periods.includes("day")) {
-      const a = Date.parse(ctx.start + "T00:00:00Z") / 1000, b = Date.parse(ctx.end + "T00:00:00Z") / 1000;
-      for (let d = a; d <= b; d += 86400) out.push({ kind: "day", from: d, to: d + 86400 });
+    if (!this.periodLevels) return out;
+    const a = Date.parse(ctx.start + "T00:00:00Z") / 1000, b = Date.parse(ctx.end + "T00:00:00Z") / 1000;
+    for (let d = a; d <= b; d += 86400) {
+      if (this.settings.split === "day") { out.push({ kind: "day", from: d, to: d + 86400, label: "PD" }); continue; }
+      const [lo, ny] = opens(Math.floor(d / 86400));
+      const cuts = [d, d + lo, d + ny, d + 86400];
+      for (let k = 0; k < 3; k++) out.push({ kind: "day", from: cuts[k], to: cuts[k + 1], label: SESSION_SHORT[sessionName(k)] });
     }
+    const now = this.live?.now;
+    return now === undefined ? out : out.filter((w) => w.from < now);
+  }
+
+  private periodsWanted(): Wanted[] {
+    const out: Wanted[] = this.periodBars || this.settings.prior || this.settings.lvn ? this.splitWanted() : [];
     for (const [a, b] of this.settings.custom) out.push({ kind: "custom", from: a, to: b });
     const now = this.live?.now;
     return now === undefined ? out : out.filter((w) => w.from < now); // nothing that has not begun yet
@@ -303,6 +326,7 @@ export class ProfileLayer {
     const periods: Request[] = [], vis: Request[] = [];
     for (const w of this.periodsWanted()) {
       need({ w, base: this.levelRow, clip: null }, periods);
+      if (w.kind === "day" && !this.periodBars) continue; // only its levels are drawn
       const g = this.onScreen(w);
       if (g && g.x1 > 0 && g.x0 < v.w / v.hr) need(this.detail(w), periods);
     }
@@ -438,13 +462,15 @@ export class ProfileLayer {
     }
     this.view = { w: bitmapSize.width, h: bitmapSize.height, hr, vr, pTop, D: bitmapSize.height / (pTop - pBot) };
 
-    if (layer === "top") { this.drawNakedLabels(ctx); return; }
+    if (layer === "top") { this.drawNakedLabels(ctx); this.drawCarriedLabels(ctx); return; }
 
     this.scheduleIfNeeded();
     const periods = this.periodsWanted();
+    const shown = periods.filter((w) => w.kind !== "day" || this.periodBars);
     this.drawnLines.clear();
-    for (const w of periods) this.drawPeriodLines(ctx, w);
-    for (const w of periods) this.drawPeriodBars(ctx, w);
+    this.drawCarried(ctx, periods.filter((w) => w.kind === "day"));
+    for (const w of shown) this.drawPeriodLines(ctx, w);
+    for (const w of shown) this.drawPeriodBars(ctx, w);
     this.drawVisible(ctx);
     this.reportRow();
   }
@@ -647,6 +673,7 @@ export class ProfileLayer {
     const used: number[] = [];
     this.untested = [];
     for (const w of this.periodsWanted()) {
+      if (w.kind === "day" && !this.periodBars) continue;
       const g = this.onScreen(w), l = this.levels(w);
       if (!g || !l || (this.live && w.to > this.live.now) || this.touchIndex(l.poc, w.to) >= 0) continue;
       this.untested.push(l.poc);
@@ -663,6 +690,80 @@ export class ProfileLayer {
       ctx.strokeText(label, x, y - hh);
       ctx.fillStyle = C.poc;
       ctx.fillText(label, x, y - hh);
+    }
+    ctx.restore();
+  }
+
+  // ---------------------------------------------------------------- previous period's levels, LVNs
+  /** Labels to print in the top layer: [text, price, x of the line's right end (css px), colour]. */
+  private carried: [string, number, number, string][] = [];
+
+  /** Low volume nodes of a period (prices), from its level rows. */
+  private lvnOf(w: Wanted): number[] {
+    const p = this.data(w, this.levelRow);
+    if (!p || p.b.length === 0) return [];
+    let v = this.lvnCache.get(p);
+    if (!v) { v = lowVolumeNodes(p); this.lvnCache.set(p, v); }
+    return v;
+  }
+  private lvnCache = new WeakMap<ProfileData, number[]>();
+
+  private drawCarried(ctx: CanvasRenderingContext2D, periods: Wanted[]) {
+    this.carried = [];
+    const s = this.settings;
+    if (!s.prior && !s.lvn) return;
+    const wCss = this.view!.w / this.view!.hr;
+    const nowX = this.live ? this.xOfTime(this.live.now) : null;
+    periods.forEach((w, j) => {
+      const next = periods[j + 1];
+      const g = this.onScreen(w);
+      const gn = next ? this.onScreen(next) : null;
+      if (!g) return;
+      // a period's levels run across the next period (up to now in a replay / live), the newest ones to the edge
+      let end = gn ? gn.x1 : g.x1;
+      if (nowX !== null) end = Math.min(end, nowX);
+      if (s.prior && gn) {
+        const l = this.levels(w);
+        if (l) {
+          const tag = w.label ?? "";
+          for (const [name, price, col, dotted] of [
+            ["VAH", l.vah, C.priorVa, true], ["POC", l.poc, C.priorPoc, false], ["VAL", l.val, C.priorVa, true],
+          ] as [string, number, string, boolean][]) {
+            this.hline(ctx, price, g.x1, end, col, dotted);
+            if (end - g.x1 > 50) this.carried.push([`${tag} ${name}`.trim(), price, Math.min(end, wCss), col]);
+          }
+        }
+      }
+      if (s.lvn) {
+        const lv = this.lvnOf(w);
+        for (const price of lv) {
+          this.hline(ctx, price, g.x0, end, C.lvn, true);
+          if (end - g.x0 > 50) this.carried.push(["LVN", price, Math.min(end, wCss), C.lvn]);
+        }
+      }
+    });
+  }
+
+  private drawCarriedLabels(ctx: CanvasRenderingContext2D) {
+    if (!this.carried.length) return;
+    const v = this.view!;
+    ctx.save();
+    ctx.font = `600 ${Math.round(9.5 * v.vr * ui.ts)}px Inter, "Segoe UI", system-ui, sans-serif`;
+    ctx.textBaseline = "bottom";
+    ctx.textAlign = "right";
+    const used: [number, number][] = [];
+    const hh = Math.round(11 * v.vr * ui.ts);
+    for (const [text, price, xEnd, col] of this.carried) {
+      const y = Math.round(this.y(price)) - Math.round(2 * v.vr);
+      const x = Math.round(xEnd * v.hr) - Math.round(6 * v.hr);
+      if (y < hh || y > v.h || used.some(([ux, uy]) => Math.abs(ux - x) < 80 * v.hr && Math.abs(uy - y) < hh)) continue;
+      used.push([x, y]);
+      ctx.lineWidth = 3 * v.vr;
+      ctx.lineJoin = "round";
+      ctx.strokeStyle = "rgba(6,7,10,0.9)";
+      ctx.strokeText(text, x, y);
+      ctx.fillStyle = col;
+      ctx.fillText(text, x, y);
     }
     ctx.restore();
   }
@@ -763,6 +864,48 @@ export function computeLevels(p: ProfileData, group: number, va: number): Levels
     windowCenter: (p.r0 + w + Math.min(group, n) / 2) * p.row,
     vah: clean((p.r0 + hi) * p.row), val: clean((p.r0 + lo) * p.row),
   };
+}
+
+/**
+ * Low volume nodes: rows in a clear valley of the smoothed profile (both sides clearly heavier, the valley itself
+ * light), deepest first, at most `max`. The thin tails at the top and bottom of a profile are not nodes.
+ */
+export function lowVolumeNodes(p: ProfileData, max = 4): number[] {
+  const n = p.b.length;
+  if (n < 12) return [];
+  const rad = Math.max(1, Math.round(n / 40)); // one empty row in a thin market is not a node
+  const sm = new Float64Array(n);
+  for (let i = 0; i < n; i++) {
+    let acc = 0, wsum = 0;
+    for (let j = Math.max(0, i - rad); j <= Math.min(n - 1, i + rad); j++) {
+      const w = rad + 1 - Math.abs(i - j);
+      acc += (p.b[j] + p.s[j]) * w;
+      wsum += w;
+    }
+    sm[i] = acc / wsum;
+  }
+  const left = new Float64Array(n), right = new Float64Array(n);
+  for (let i = 1; i < n; i++) left[i] = Math.max(left[i - 1], sm[i - 1]);
+  for (let i = n - 2; i >= 0; i--) right[i] = Math.max(right[i + 1], sm[i + 1]);
+  let peak = 0;
+  for (let i = 0; i < n; i++) peak = Math.max(peak, sm[i]);
+  const found: { i: number; depth: number }[] = [];
+  const edge = Math.max(2, Math.round(n * 0.08));
+  for (let i = edge; i < n - edge; i++) {
+    const v = sm[i];
+    if (v > sm[i - 1] || v > sm[i + 1]) continue;
+    const wall = Math.min(left[i], right[i]);
+    if (wall <= 0 || v > wall * 0.45 || v > peak * 0.35) continue;
+    found.push({ i, depth: 1 - v / wall });
+  }
+  found.sort((a, b) => b.depth - a.depth);
+  const out: number[] = [];
+  const gap = Math.max(2, rad * 2);
+  for (const f of found) {
+    if (out.every((k) => Math.abs(k - f.i) > gap)) out.push(f.i);
+    if (out.length >= max) break;
+  }
+  return out.map((k) => clean((p.r0 + k + 0.5) * p.row));
 }
 
 class ProfilePrimitive implements ISeriesPrimitive<Time> {

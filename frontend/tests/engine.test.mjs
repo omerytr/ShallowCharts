@@ -91,7 +91,7 @@ async function compareWithChart(label, e, symbol, start, end, tick) {
       const ref = await json("candles", { symbol, start, end, tf, cvd });
       for (const k of Object.keys(ref)) same(`${label} candles ${tf} cvd=${cvd} ${k}`, view.out[k], ref[k]);
     }
-    for (const [mode, win] of [["session", 3600], ["rolling", 5400], ["rolling", 30 * 3600]]) {
+    for (const [mode, win] of [["session", 3600], ["sessions", 3600], ["rolling", 5400], ["rolling", 30 * 3600]]) {
       const { v, sums } = await history(symbol, start, histEnd, tf, "none", mode, win, e.pRef);
       const hist = v.t.length;
       const cv = new CandleView(e, sec, "none", { ...emptyCandles(), t: [...v.t] }); cv.update();
@@ -157,6 +157,7 @@ function snapshot(e, tick) {
     const v = new CandleView(e, tf, "none", emptyCandles()); v.update(); out.push(v.out);
     const w = new VwapView(e, tf, "session", 0, { t: [], vwap: [], sd: [], full_from: 0 }, null); w.update(v.out.t, 0); out.push(w.out);
     const r = new VwapView(e, tf, "rolling", 3600, { t: [], vwap: [], sd: [], full_from: 0 }, null); r.update(v.out.t, 0); out.push(r.out);
+    const ss = new VwapView(e, tf, "sessions", 0, { t: [], vwap: [], sd: [], full_from: 0 }, null); ss.update(v.out.t, 0); out.push(ss.out);
     for (const t of v.out.t.slice(-30)) { const f = e.footprint(t, tf, 100 * tick); out.push(f && [f.r0, [...f.b], [...f.s], f.poc]); }
   }
   for (const [a, b] of [[e.base, e.base + DAY], [e.base + 600, e.base + 10 * DAY], [e.now - 5000, e.now + 5000]]) {

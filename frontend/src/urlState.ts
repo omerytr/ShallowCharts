@@ -21,7 +21,7 @@ export interface ViewState {
   bmax: number | null;
   btxt: boolean;
   vw: boolean;          // VWAP on/off
-  vwm: "session" | "rolling";
+  vwm: "session" | "sessions" | "rolling";
   vwn: number;
   vwu: "m" | "h" | "d";
   vwb: number[];        // enabled standard deviation bands
@@ -32,6 +32,17 @@ export interface ViewState {
   prow: string;         // "auto" or a row size
   pnp: boolean;         // extend untested POCs
   pc: [number, number][]; // custom profile ranges (UTC seconds)
+  psp: "day" | "session"; // period profiles split per UTC day or per session
+  ppr: boolean;         // previous period's VAH / VAL / POC
+  plv: boolean;         // low volume nodes
+  sg: boolean;          // footprint signals on/off
+  sgs: boolean; sga: boolean; sgd: boolean; sgu: boolean; sge: boolean; // stacked, absorption, divergence, unfinished, extend
+  sgn: number;          // stacked: rows in a row
+  sgm: number;          // absorption: volume multiple
+  sgl: number;          // divergence: lookback candles
+  bu: "coin" | "usd";   // manual big trade sizes in coin or USDT
+  bsum: boolean;        // big buys / sells of the candle in the legend
+  bsnd: boolean;        // sound for new big trades
   rp?: number;          // replay start (UTC seconds); undefined = no replay
   rs: number;           // replay speed
   live: boolean;        // live mode
@@ -79,7 +90,7 @@ export function readUrl(): Partial<ViewState> {
   if (p.has("btxt")) out.btxt = p.get("btxt") === "1";
   if (p.has("vw")) out.vw = p.get("vw") === "1";
   const vwm = p.get("vwm");
-  if (vwm === "session" || vwm === "rolling") out.vwm = vwm;
+  if (vwm === "session" || vwm === "sessions" || vwm === "rolling") out.vwm = vwm;
   const vwn = num("vwn");
   if (vwn !== undefined && vwn > 0) out.vwn = vwn;
   const vwu = p.get("vwu");
@@ -98,6 +109,17 @@ export function readUrl(): Partial<ViewState> {
     out.pc = (p.get("pc") ?? "").split(".").map((r) => r.split("-").map(Number) as [number, number])
       .filter((r) => r.length === 2 && r[1] > r[0] && r[0] > 0);
   }
+  const psp = p.get("psp");
+  if (psp === "day" || psp === "session") out.psp = psp;
+  for (const k of ["ppr", "plv", "sg", "sgs", "sga", "sgd", "sgu", "sge", "bsum", "bsnd"] as const) if (p.has(k)) out[k] = p.get(k) === "1";
+  const sgn = num("sgn");
+  if (sgn !== undefined && sgn >= 2 && sgn <= 5) out.sgn = Math.round(sgn);
+  const sgm = num("sgm");
+  if (sgm !== undefined && sgm >= 1 && sgm <= 5) out.sgm = sgm;
+  const sgl = num("sgl");
+  if (sgl !== undefined && sgl >= 2 && sgl <= 50) out.sgl = Math.round(sgl);
+  const bu = p.get("bu");
+  if (bu === "coin" || bu === "usd") out.bu = bu;
   if (p.get("live") === "1") out.live = true;
   if (p.has("dom")) out.dom = p.get("dom") === "1";
   if (p.has("mao")) out.mao = p.get("mao") === "1";
@@ -132,6 +154,10 @@ export function writeUrl(s: ViewState): void {
     vw: s.vw ? "1" : "0", vwm: s.vwm, vwn: String(s.vwn), vwu: s.vwu, vwb: s.vwb.join(""),
     pf: s.pf ? "1" : "0", pt: s.pt, pp: s.pp.join("."), pva: String(s.pva), prow: s.prow, pnp: s.pnp ? "1" : "0",
     pc: s.pc.map(([a, b]) => `${a}-${b}`).join("."),
+    psp: s.psp, ppr: s.ppr ? "1" : "0", plv: s.plv ? "1" : "0",
+    sg: s.sg ? "1" : "0", sgs: s.sgs ? "1" : "0", sga: s.sga ? "1" : "0", sgd: s.sgd ? "1" : "0", sgu: s.sgu ? "1" : "0",
+    sge: s.sge ? "1" : "0", sgn: String(s.sgn), sgm: String(s.sgm), sgl: String(s.sgl),
+    bu: s.bu, bsum: s.bsum ? "1" : "0", bsnd: s.bsnd ? "1" : "0",
     dom: s.dom ? "1" : "0", dw: String(s.dw),
     mao: s.mao ? "1" : "0", ma: masToUrl(s.ma ?? []),
     hm: s.hm ? "1" : "0", hlc: String(s.hlc), htc: String(s.htc),

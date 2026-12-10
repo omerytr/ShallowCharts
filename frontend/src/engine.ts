@@ -15,6 +15,7 @@
  *
  * Prices and quantities are whole numbers of the smallest unit (price * 10^dp, quantity * 10^dq): sums are exact.
  */
+import { sessionStart } from "./sessions.ts"; // (with the extension: the engine also runs in plain Node for the tests)
 
 /** Slices in columns. `cells[i]` = how many (price, buy, sell) rows belong to slice i. */
 export interface Feed {
@@ -622,12 +623,12 @@ export class VwapView {
   out: VwapPoints;
   private e: Engine;
   private tf: number;
-  private mode: "session" | "rolling";
+  private mode: "session" | "sessions" | "rolling";
   private window: number;
   private hist: VwapHistory | null;
 
   /** `history` = points of the days before the engine's base; `sums` = their per-second sums (rolling only). */
-  constructor(e: Engine, tf: number, mode: "session" | "rolling", window: number, history: VwapPoints, sums: VwapHistory | null) {
+  constructor(e: Engine, tf: number, mode: "session" | "sessions" | "rolling", window: number, history: VwapPoints, sums: VwapHistory | null) {
     this.e = e; this.tf = tf; this.mode = mode; this.window = window;
     this.out = history; this.hist = sums;
   }
@@ -638,7 +639,8 @@ export class VwapView {
     for (let i = Math.max(0, i0); i < t.length; i++) {
       // a candle's VWAP is taken at its close; while it forms, at the latest second seen
       const end = Math.min(Math.ceil(e.now) - 1, t[i] + this.tf - 1);
-      const begin = this.mode === "session" ? Math.floor(end / DAY) * DAY - 1 : end - this.window;
+      const begin = this.mode === "session" ? Math.floor(end / DAY) * DAY - 1
+        : this.mode === "sessions" ? sessionStart(end) - 1 : end - this.window;
       const [v1, p1, q1] = e.cumAt(end);
       const ie = e.sliceAt(end + 1), ib = e.sliceAt(Math.max(begin, e.base - 1) + 1);
       const bandsKnown = !e.flagged(ib, ie);
